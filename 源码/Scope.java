@@ -4,9 +4,6 @@ import android.content.Context;
 import android.os.Environment;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.OutputStreamWriter;
 import java.util.ArrayList;
 
 public class Scope {
@@ -33,14 +30,11 @@ public class Scope {
             return o;
         }
         try {
-            FileInputStream in = new FileInputStream(f);
-            byte[] b = new byte[(int) f.length()];
-            int n = in.read(b);
-            in.close();
-            if (n <= 0) {
+            String raw = Io.readTextAll(f, 262144);
+            if (raw.length() <= 0) {
                 return o;
             }
-            String[] ls = new String(b, 0, n, "UTF-8").split("\n");
+            String[] ls = raw.split("\n");
             for (int i = 0; i < ls.length; i++) {
                 String t = ls[i].trim();
                 if (t.length() > 0 && !t.startsWith("#")) {
@@ -67,14 +61,11 @@ public class Scope {
             return null;
         }
         try {
-            FileInputStream in = new FileInputStream(f);
-            byte[] b = new byte[(int) f.length()];
-            int n = in.read(b);
-            in.close();
-            if (n <= 0) {
+            String raw = Io.readTextAll(f, 262144);
+            if (raw.length() <= 0) {
                 return null;
             }
-            String[] ls = new String(b, 0, n, "UTF-8").split("\n");
+            String[] ls = raw.split("\n");
             for (int i = 0; i < ls.length; i++) {
                 String t = ls[i].trim();
                 int p = t.indexOf('=');
@@ -145,12 +136,7 @@ public class Scope {
             for (int i = 0; i < ls.size(); i++) {
                 sb.append(ls.get(i)).append("\n");
             }
-            FileOutputStream o = new FileOutputStream(f);
-            OutputStreamWriter w = new OutputStreamWriter(o, "UTF-8");
-            w.write(sb.toString());
-            w.flush();
-            w.close();
-            o.close();
+            Io.writeAtomic(f, Io.u8(sb.toString()));
             return true;
         } catch (Throwable t) {
             return false;

@@ -11,7 +11,7 @@ APKTOOL = os.path.join(TOOLS, "apktool.jar")
 KS = os.path.join(ROOT, "hz/ks.jks")
 
 BASE = os.path.join(SHARE, "base32.apk")
-OUT = "田园蜥蜴容器32内核-v2.20.apk"
+OUT = "田园蜥蜴容器32内核-v2.44.apk"
 
 
 def newest(prefix):
@@ -70,7 +70,7 @@ def main():
     assert old in s
     s = s.replace(old, new, 1)
     s = s.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:compileSdkVersion="29"',
-                  '<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="73" android:versionName="2.20" android:compileSdkVersion="29"', 1)
+                  '<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="97" android:versionName="2.44" android:compileSdkVersion="29"', 1)
     if "android.permission.READ_EXTERNAL_STORAGE" not in s:
         s = s.replace('<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>',
                       '<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>\n'
@@ -81,6 +81,15 @@ def main():
         s = s.replace('<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>',
                       '<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>\n'
                       '    <uses-permission android:name="com.tyxy.box.PWD"/>', 1)
+    for pn in ["android.permission.FOREGROUND_SERVICE", "android.permission.POST_NOTIFICATIONS",
+               "android.permission.FOREGROUND_SERVICE_DATA_SYNC"]:
+        if pn not in s:
+            s = s.replace('<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>',
+                          '<uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>\n'
+                          '    <uses-permission android:name="' + pn + '"/>', 1)
+    if "com.tyxy.box32.Guard32" not in s:
+        s = s.replace('<provider android:name="com.tyxy.box32.K32Pro"',
+                      '<service android:name="com.tyxy.box32.Guard32" android:exported="false" android:foregroundServiceType="dataSync"/>\n        <provider android:name="com.tyxy.box32.K32Pro"', 1)
     if '<permission android:name="com.tyxy.box32.CMD"' not in s:
         s = s.replace('<application ', '<permission android:name="com.tyxy.box32.CMD" android:protectionLevel="signature"/>\n    <application ', 1)
     s = s.replace('<application ', '<application android:requestLegacyExternalStorage="true" ', 1)

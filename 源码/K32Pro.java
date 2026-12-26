@@ -160,17 +160,19 @@ public class K32Pro extends ContentProvider {
             return "";
         }
         File out = new File(new File("/sdcard/LizardBox/backup32"), pkg + "-" + System.currentTimeMillis() + ".zip");
+        ZipOutputStream z = null;
         try {
             File p = out.getParentFile();
             if (p != null && !p.exists()) {
                 p.mkdirs();
             }
-            ZipOutputStream z = new ZipOutputStream(new FileOutputStream(out));
+            z = new ZipOutputStream(new FileOutputStream(out));
             zip(d, d, z);
-            z.close();
             return out.getAbsolutePath();
         } catch (Throwable t) {
             return "err " + t;
+        } finally {
+            Io.close(z);
         }
     }
 
@@ -186,14 +188,18 @@ public class K32Pro extends ContentProvider {
         }
         String name = f.getAbsolutePath().substring(root.getAbsolutePath().length() + 1);
         z.putNextEntry(new ZipEntry(name));
-        FileInputStream in = new FileInputStream(f);
-        byte[] buf = new byte[65536];
-        int n;
-        while ((n = in.read(buf)) > 0) {
-            z.write(buf, 0, n);
+        FileInputStream in = null;
+        try {
+            in = new FileInputStream(f);
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                z.write(buf, 0, n);
+            }
+        } finally {
+            Io.close(in);
+            z.closeEntry();
         }
-        in.close();
-        z.closeEntry();
     }
 
     boolean restore(String pkg, String path) {
@@ -208,8 +214,9 @@ public class K32Pro extends ContentProvider {
         if (!d.exists()) {
             d.mkdirs();
         }
+        ZipInputStream z = null;
         try {
-            ZipInputStream z = new ZipInputStream(new FileInputStream(zf));
+            z = new ZipInputStream(new FileInputStream(zf));
             ZipEntry e;
             byte[] buf = new byte[65536];
             while ((e = z.getNextEntry()) != null) {
@@ -222,18 +229,23 @@ public class K32Pro extends ContentProvider {
                 if (p != null && !p.exists()) {
                     p.mkdirs();
                 }
-                FileOutputStream os = new FileOutputStream(out);
-                int n;
-                while ((n = z.read(buf)) > 0) {
-                    os.write(buf, 0, n);
+                FileOutputStream os = null;
+                try {
+                    os = new FileOutputStream(out);
+                    int n;
+                    while ((n = z.read(buf)) > 0) {
+                        os.write(buf, 0, n);
+                    }
+                } finally {
+                    Io.close(os);
+                    z.closeEntry();
                 }
-                os.close();
-                z.closeEntry();
             }
-            z.close();
             return true;
         } catch (Throwable t) {
             return false;
+        } finally {
+            Io.close(z);
         }
     }
 

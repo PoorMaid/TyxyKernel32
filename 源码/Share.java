@@ -4,14 +4,12 @@ import android.os.Environment;
 import android.os.FileObserver;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class Share {
 
-    static final HashMap<String, String> M = new HashMap<String, String>();
+    static final ConcurrentHashMap<String, String> M = new ConcurrentHashMap<String, String>();
     static volatile long at;
     static FileObserver ob;
 
@@ -39,18 +37,8 @@ public class Share {
             return;
         }
         try {
-            FileInputStream in = new FileInputStream(f);
-            byte[] b = new byte[(int) f.length()];
-            int n = 0;
-            while (n < b.length) {
-                int r = in.read(b, n, b.length - n);
-                if (r <= 0) {
-                    break;
-                }
-                n += r;
-            }
-            in.close();
-            String[] ls = new String(b, 0, n, "UTF-8").split("\n");
+            String raw = Io.readTextAll(f, 262144);
+            String[] ls = raw.split("\n");
             for (int i = 0; i < ls.length; i++) {
                 String t = ls[i].trim();
                 if (t.length() == 0 || t.startsWith("#")) {
@@ -77,6 +65,12 @@ public class Share {
         ensure();
         String v = M.get(k);
         return v == null || v.length() == 0 ? def : v;
+    }
+
+    public static boolean has(String k) {
+        ensure();
+        String v = M.get(k);
+        return v != null && v.length() > 0;
     }
 
     public static int getInt(String k, int def) {
@@ -115,13 +109,7 @@ public class Share {
         }
         M.put(k, v == null ? "" : v);
         try {
-            File pd = dir();
-            if (!pd.exists()) {
-                pd.mkdirs();
-            }
-            FileOutputStream o = new FileOutputStream(file(), false);
-            o.write(sb.toString().getBytes("UTF-8"));
-            o.close();
+            Io.writeAtomic(file(), Io.u8(sb.toString()));
         } catch (Throwable t) {
         }
     }

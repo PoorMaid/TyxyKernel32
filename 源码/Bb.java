@@ -374,6 +374,82 @@ public class Bb {
         }
     }
 
+    public static java.util.ArrayList<Integer> users() {
+        java.util.ArrayList<Integer> out = new java.util.ArrayList<Integer>();
+        try {
+            Object inst = core();
+            Method g = m(inst, "getUsers");
+            if (g != null) {
+                Object o = g.invoke(inst);
+                if (o instanceof List) {
+                    List<?> li = (List<?>) o;
+                    for (int i = 0; i < li.size(); i++) {
+                        Object u = li.get(i);
+                        int id = 0;
+                        try {
+                            Field f = u.getClass().getField("id");
+                            Object v = f.get(u);
+                            id = v instanceof Number ? ((Number) v).intValue() : 0;
+                        } catch (Throwable t) {
+                        }
+                        out.add(Integer.valueOf(id));
+                    }
+                }
+            }
+        } catch (Throwable t) {
+        }
+        if (out.isEmpty()) {
+            out.add(Integer.valueOf(0));
+        }
+        return out;
+    }
+
+    public static boolean installedInAnyUser(String pkg) {
+        if (installed(pkg, 0)) {
+            return true;
+        }
+        java.util.ArrayList<Integer> us = users();
+        for (int i = 0; i < us.size(); i++) {
+            int u = us.get(i).intValue();
+            if (u > 0 && installed(pkg, u)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static int appVC(String pkg) {
+        try {
+            Object inst = core();
+            Method g = m(inst, "getPackageManager");
+            if (g == null) {
+                return -1;
+            }
+            Object pm = g.invoke(inst);
+            if (pm == null) {
+                return -1;
+            }
+            Method gi = m(pm, "getPackageInfo", String.class, int.class);
+            if (gi == null) {
+                return -1;
+            }
+            Object pi = gi.invoke(pm, pkg, Integer.valueOf(0));
+            if (pi == null) {
+                return -1;
+            }
+            Object v;
+            try {
+                Field f = pi.getClass().getField("versionCode");
+                v = f.get(pi);
+            } catch (Throwable t) {
+                v = null;
+            }
+            return v instanceof Number ? ((Number) v).intValue() : -1;
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
     public static int moduleVC(String pkg) {
         try {
             Object o = ask(core(), "getInstalledXPModules", new Object[0], null);
@@ -389,17 +465,15 @@ public class Bb {
                         p = text(e, "name");
                     }
                     if (pkg.equals(p)) {
-                        try {
-                            java.lang.reflect.Field f = e.getClass().getField("versionCode");
-                            Object v = f.get(e);
-                            return v instanceof Number ? ((Number) v).intValue() : -1;
-                        } catch (Throwable t) {
-                            return 0;
-                        }
+                        return 0;
                     }
                 }
             }
         } catch (Throwable t) {
+        }
+        if (installedInAnyUser(pkg)) {
+            int v = appVC(pkg);
+            return v > 0 ? v : 0;
         }
         return -1;
     }

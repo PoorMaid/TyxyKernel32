@@ -113,7 +113,7 @@ public class L32 {
         if (a != null) {
             Toast.makeText(a, "正在清空 32 位容器…", Toast.LENGTH_SHORT).show();
         }
-        new Thread(new Runnable() {
+        Perf.bg(new Runnable() {
             public void run() {
                 try {
                     if (notifyPeer) {
@@ -150,7 +150,7 @@ public class L32 {
                     });
                 }
             }
-        }, "tyxy-wipe32").start();
+        }, "tyxy-wipe32");
     }
 
     static void rm(File f) {

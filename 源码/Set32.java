@@ -16,8 +16,6 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.util.ArrayList;
 
 public class Set32 {
@@ -301,7 +299,25 @@ public class Set32 {
                 }
             });
             sec(body, "运行");
-            togRow(body, "进程守护", "目标应用被杀后自动拉回（省电模式建议关）", Share.getBool("guard", false), new View.OnClickListener() {
+            togRow(body, "常驻保活", (Guard32.on(a) ? (Guard32.running ? "通知常驻中" : "已开，等下次进容器") : "关")
+                            + " · 一条通知，32 位容器和球不容易被系统清（和 64 位共用这个开关）",
+                    Guard32.on(a), new View.OnClickListener() {
+                        public void onClick(View v) {
+                            boolean on = !Guard32.on(a);
+                            Guard32.setOn(a, on);
+                            boolean ok = Guard32.sync(a);
+                            render(1);
+                            k.toast(!on ? "已关掉常驻保活" : (ok ? (Guard32.notiOk(a) ? "已开始常驻保活" : "已开，但通知权限没给，看不到那条通知")
+                                    : Guard32.why()));
+                        }
+                    });
+            String w32 = Guard32.why();
+            if (w32.length() > 0) {
+                TextView wr = tv("上次没起来：" + w32, SUB, 10);
+                wr.setPadding(0, dp(4), 0, dp(4));
+                body.addView(wr);
+            }
+            togRow(body, "进程守护", "目标应用被杀后自动拉回（和上面的常驻保活是两件事）", Share.getBool("guard", false), new View.OnClickListener() {
                 public void onClick(View v) {
                     Share.put("guard", Share.getBool("guard", false) ? "0" : "1");
                     render(1);
@@ -340,6 +356,19 @@ public class Set32 {
         }
         if (p == 2) {
             head(body, "软件功能", "这些值和 64 位共用");
+            sec(body, "分组");
+            actRow(body, "分组管理", "给应用分类，与 64 位共用同一份 groups.txt", "打开", new View.OnClickListener() {
+                public void onClick(View v) {
+                    d.dismiss();
+                    k.groupManage32();
+                }
+            });
+            actRow(body, "作用域模板", "把一份「要注入的应用清单」存下来，换机或换模块一键套用", "打开", new View.OnClickListener() {
+                public void onClick(View v) {
+                    d.dismiss();
+                    k.tplPage32();
+                }
+            });
             sec(body, "设备与位置");
             actRow(body, "虚拟定位", "当前：" + (Share.get("loc", "").length() == 0 ? "未设置" : Share.get("loc", "")), "改", new View.OnClickListener() {
                 public void onClick(View v) {
@@ -428,9 +457,10 @@ public class Set32 {
             head(body, "内置模块", "32 位容器里内嵌的三个模块");
             for (int i = 0; i < MODS.length; i++) {
                 final String mp = MODS[i];
-                String ver = String.valueOf(Bb.moduleVC(mp));
+                int vv = Bb.moduleVC(mp);
+                String ver = vv < 0 ? "未装" : (vv > 0 ? "v" + vv : "已装");
                 boolean on = Bb.moduleEnabled(mp);
-                togRow(body, MODN[i], mp + " · v" + ver, on, new View.OnClickListener() {
+                togRow(body, MODN[i], mp + " · " + ver, on, new View.OnClickListener() {
                     public void onClick(View v) {
                         Bb.moduleSet(mp, !Bb.moduleEnabled(mp));
                         render(4);
@@ -473,6 +503,12 @@ public class Set32 {
                     k.toast(n <= 0 ? "没有可清的东西" : ("清了 " + (n / 1024) + " KB"));
                 }
             });
+            actRow(body, "导出应用清单", "每个应用 + 是否注入 + 有无数据，写成 txt", "导出", new View.OnClickListener() {
+                public void onClick(View v) {
+                    String r = expList();
+                    k.toast(r);
+                }
+            });
             actRow(body, "导出配置", "把当前设置抄一份到 LizardBox/backup", "导出", new View.OnClickListener() {
                 public void onClick(View v) {
                     k.toast(export() ? "已导出到 LizardBox/backup" : "导出失败，检查存储权限");
@@ -486,6 +522,14 @@ public class Set32 {
             b.append("32 容器应用数：").append(apps().size()).append('\n');
             b.append("模块开关：辅助 ").append(Bb.moduleEnabled("com.tyxy.ga")).append("，特效 ").append(Bb.moduleEnabled("com.tyxy.fx")).append("，翻译 ").append(Bb.moduleEnabled("com.tyxy.tmod")).append('\n');
             b.append("翻译：").append(transOn() ? "开" : "关").append("，目标 ").append(transLang()).append('\n');
+            int injN = 0;
+            for (int i = 0; i < k.apps.size(); i++) {
+                if (k.injGa(k.apps.get(i)[0])) {
+                    injN++;
+                }
+            }
+            b.append("注入作用域：").append(injN).append(" / ").append(k.apps.size()).append(" 个应用").append('\n');
+            b.append("线程池：").append(Perf.stat()).append('\n');
             b.append("作用域文件：").append(Share.scope().exists() ? "在" : "还没生成").append('\n');
             b.append("共享设置：").append(Share.file().exists() ? "在" : "还没生成").append('\n');
             b.append("启动密码：").append(L32.hasPwd(a) ? "已设" : "没设");
@@ -497,6 +541,24 @@ public class Set32 {
             t.setLineSpacing(dp(3), 1f);
             box.addView(t);
             body.addView(wrap(box));
+            actRow(body, "注入失败汇总", "把所有被注入应用的失败点汇到一起，找哪个钩子反复挂", "查看", new View.OnClickListener() {
+                public void onClick(View v) {
+                    d.dismiss();
+                    k.badPage32();
+                }
+            });
+            actRow(body, "作用域生效验证", "拿启动日志和注入名单对一遍：勾了到底生效没有", "核对", new View.OnClickListener() {
+                public void onClick(View v) {
+                    d.dismiss();
+                    k.verifyPage32();
+                }
+            });
+            actRow(body, "作用域变更历史", "套模板、撤销都留一条，可回滚到任意一条", "查看", new View.OnClickListener() {
+                public void onClick(View v) {
+                    d.dismiss();
+                    k.histPage32();
+                }
+            });
             actRow(body, "重载共享配置", "从 set.txt 重新读一遍", "重载", new View.OnClickListener() {
                 public void onClick(View v) {
                     Share.load();
@@ -621,7 +683,7 @@ public class Set32 {
         if (!Share.getBool("autoScope", true)) {
             return;
         }
-        new Thread(new Runnable() {
+        Perf.bg(new Runnable() {
             public void run() {
                 try {
                     ArrayList<String[]> as = Bb.installedApps(0);
@@ -668,7 +730,7 @@ public class Set32 {
                 } catch (Throwable t) {
                 }
             }
-        }, "tyxy-autoscope32").start();
+        }, "tyxy-autoscope32");
     }
 
     static boolean contains(String list, String pkg) {
@@ -714,7 +776,7 @@ public class Set32 {
 
     void quit() {
         d.dismiss();
-        new Thread(new Runnable() {
+        Perf.bg(new Runnable() {
             public void run() {
                 try {
                     Bb.killAll();
@@ -727,7 +789,7 @@ public class Set32 {
                     }
                 });
             }
-        }, "tyxy-quit").start();
+        }, "tyxy-quit");
     }
 
     ArrayList<String[]> apps() {
@@ -905,14 +967,11 @@ public class Set32 {
             return "";
         }
         try {
-            FileInputStream in = new FileInputStream(f);
-            byte[] b = new byte[(int) f.length()];
-            int n = in.read(b);
-            in.close();
-            if (n <= 0) {
+            String raw = Io.readTextAll(f, 262144);
+            if (raw.length() <= 0) {
                 return "";
             }
-            String[] ls = new String(b, 0, n, "UTF-8").split("\n");
+            String[] ls = raw.split("\n");
             for (int i = 0; i < ls.length; i++) {
                 String t = ls[i].trim();
                 int p = t.indexOf('=');
@@ -931,35 +990,28 @@ public class Set32 {
         boolean hit = false;
         try {
             if (f.isFile()) {
-                FileInputStream in = new FileInputStream(f);
-                byte[] b = new byte[(int) f.length()];
-                int n = in.read(b);
-                in.close();
-                if (n > 0) {
-                    String[] ls = new String(b, 0, n, "UTF-8").split("\n", -1);
-                    for (int i = 0; i < ls.length; i++) {
-                        String t = ls[i];
-                        int p = t.indexOf('=');
-                        if (p > 0 && t.substring(0, p).trim().equals(mp)) {
-                            if (!hit) {
-                                sb.append(mp).append('=').append(val).append('\n');
-                                hit = true;
-                            }
-                            continue;
+                String raw = Io.readTextAll(f, 262144);
+                String[] ls = raw.split("\n", -1);
+                for (int i = 0; i < ls.length; i++) {
+                    String t = ls[i];
+                    int p = t.indexOf('=');
+                    if (p > 0 && t.substring(0, p).trim().equals(mp)) {
+                        if (!hit) {
+                            sb.append(mp).append('=').append(val).append('\n');
+                            hit = true;
                         }
-                        if (t.length() == 0) {
-                            continue;
-                        }
-                        sb.append(t).append('\n');
+                        continue;
                     }
+                    if (t.length() == 0) {
+                        continue;
+                    }
+                    sb.append(t).append('\n');
                 }
             }
             if (!hit) {
                 sb.append(mp).append('=').append(val).append('\n');
             }
-            FileOutputStream o = new FileOutputStream(f, false);
-            o.write(sb.toString().getBytes("UTF-8"));
-            o.close();
+            Io.writeAtomic(f, Io.u8(sb.toString()));
         } catch (Throwable t) {
         }
     }
@@ -980,11 +1032,8 @@ public class Set32 {
             return "";
         }
         try {
-            FileInputStream in = new FileInputStream(f);
-            byte[] m = new byte[(int) f.length()];
-            int n = in.read(m);
-            in.close();
-            String[] ls = new String(m, 0, n, "UTF-8").split("\n");
+            String raw = Io.readTextAll(f, 262144);
+            String[] ls = raw.split("\n");
             for (int i = 0; i < ls.length; i++) {
                 String t = ls[i].trim();
                 int p = t.indexOf('=');
@@ -1012,11 +1061,7 @@ public class Set32 {
                 StringBuilder sb = new StringBuilder();
                 boolean hit = false;
                 if (f.isFile()) {
-                    FileInputStream in = new FileInputStream(f);
-                    byte[] m = new byte[(int) f.length()];
-                    int n = in.read(m);
-                    in.close();
-                    String[] ls = new String(m, 0, n, "UTF-8").split("\n", -1);
+                    String[] ls = Io.readTextAll(f, 262144).split("\n", -1);
                     for (int i = 0; i < ls.length; i++) {
                         String t = ls[i];
                         int p = t.indexOf('=');
@@ -1036,9 +1081,7 @@ public class Set32 {
                 if (!hit) {
                     sb.append(key).append('=').append(val).append('\n');
                 }
-                FileOutputStream o = new FileOutputStream(f, false);
-                o.write(sb.toString().getBytes("UTF-8"));
-                o.close();
+                Io.writeAtomic(f, Io.u8(sb.toString()));
             } catch (Throwable t) {
             }
         }
@@ -1153,6 +1196,53 @@ public class Set32 {
         return n;
     }
 
+    String expList() {
+        try {
+            StringBuilder sb = new StringBuilder();
+            sb.append("田园蜥蜴 32 位容器 应用清单\n");
+            sb.append("时间：").append(new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.CHINA)
+                    .format(new java.util.Date())).append('\n');
+            sb.append("作用域：").append(k.scMode.length() == 0 ? "all" : k.scMode);
+            if ("list".equals(k.scMode)) {
+                sb.append(" 共").append(k.scList.size()).append("项");
+            }
+            sb.append('\n');
+            sb.append("应用数：").append(k.apps.size()).append('\n');
+            sb.append("----\n");
+            java.io.File base = new java.io.File(k.getFilesDir().getParentFile(), "blackbox/data/user/0");
+            for (int i = 0; i < k.apps.size(); i++) {
+                String pk = k.apps.get(i)[0];
+                String lb = k.apps.get(i)[1];
+                java.io.File dd = new java.io.File(base, pk);
+                long sz = dd.isDirectory() ? dirSize(dd) : 0L;
+                sb.append(pk).append(" | ").append(lb == null ? "" : lb)
+                        .append(" | 注入=").append(k.injGa(pk) ? "是" : "否")
+                        .append(" | 数据=").append(dd.isDirectory() ? (sz / 1024 + "KB") : "无")
+                        .append('\n');
+            }
+            java.io.File out = new java.io.File(Share.dir(), "清单-32.txt");
+            Io.writeText(out, sb.toString());
+            return "已导出 " + out.getAbsolutePath();
+        } catch (Throwable t) {
+            return "导出失败：" + t;
+        }
+    }
+
+    long dirSize(java.io.File d) {
+        long n = 0;
+        try {
+            java.io.File[] fs = d.listFiles();
+            if (fs == null) {
+                return 0;
+            }
+            for (int i = 0; i < fs.length; i++) {
+                n += fs[i].isDirectory() ? dirSize(fs[i]) : fs[i].length();
+            }
+        } catch (Throwable t) {
+        }
+        return n;
+    }
+
     boolean export() {
         try {
             File d = new File(Share.dir(), "backup");
@@ -1164,15 +1254,9 @@ public class Set32 {
             StringBuilder sb = new StringBuilder();
             File f = Share.file();
             if (f.isFile()) {
-                FileInputStream in = new FileInputStream(f);
-                byte[] b = new byte[(int) f.length()];
-                int n = in.read(b);
-                in.close();
-                sb.append(new String(b, 0, n, "UTF-8"));
+                sb.append(Io.readTextAll(f, 262144));
             }
-            FileOutputStream o = new FileOutputStream(out, false);
-            o.write(sb.toString().getBytes("UTF-8"));
-            o.close();
+            Io.writeAtomic(out, Io.u8(sb.toString()));
             return true;
         } catch (Throwable t) {
             return false;

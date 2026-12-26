@@ -3,7 +3,6 @@ package com.tyxy.box32;
 import android.content.Context;
 
 import java.io.File;
-import java.io.FileOutputStream;
 
 public class Vfs {
 
@@ -29,15 +28,8 @@ public class Vfs {
 
     public static boolean write(File f, String s) {
         try {
-            File d = f.getParentFile();
-            if (d != null && !d.exists()) {
-                d.mkdirs();
-            }
-            FileOutputStream o = new FileOutputStream(f);
-            o.write(s.getBytes("UTF-8"));
-            o.getFD().sync();
-            o.close();
-            return true;
+            Io.writeAtomic(f, Io.u8(s));
+            return f.exists();
         } catch (Throwable t) {
             return false;
         }

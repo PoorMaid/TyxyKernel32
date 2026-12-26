@@ -2,15 +2,15 @@
 
 免 root 的 32 位应用宿主，包名 `top.niunaijun.blackboxa32`，桌面名「蜥蜴32位容器」。它和 64 位主容器是两个独立宿主：32 位应用必须跑在 32 位宿主里，无 root 做不到一个 APK 同时跑两种位数。
 
-## 版本 v2.20
+## 版本 v2.44
 
-- 版本号 73 / 2.20，基底 `base32.apk`（只含 armeabi-v7a so）
-- 内嵌 辅助模块 12.55、触控特效 1.4、翻译模块 2.4
-- 本轮修掉注入式悬浮球在宿主切走后残留、变成点不动的「僵尸球」：球默认挂宿主窗口，`onStop` / `onDestroy` 立即撤球，`onResume` 重建，系统窗模式下每 3 秒核对前台
+- 版本号 97 / 2.44，基底 `base32.apk`（只含 armeabi-v7a so）
+- 内嵌 辅助模块 12.73、触控特效 1.8、翻译模块 2.4
+- 随主程序 3.72 一起分发；配置表并发加锁收口、Activity 回调兜底与出站分片缓存收口同步到本内核壳层
 
 ## 下载
 
-[Releases](https://github.com/PoorMaid/TyxyKernel32/releases) 取 `TyxyKernel32-v2.20.apk`，附 `SHA256SUMS.txt`。整包安装请看 [TyxyLizard](https://github.com/PoorMaid/TyxyLizard)。
+[Releases](https://github.com/PoorMaid/TyxyKernel32/releases) 取 `TyxyKernel32-v2.44.apk`，附 `SHA256SUMS.txt`。整包安装请看 [TyxyProtocolEditor](https://github.com/PoorMaid/TyxyProtocolEditor)。
 
 ## 源码
 
